@@ -278,3 +278,24 @@ From the checkout (Pillow required):
 The database retains records and references, not duplicate image blobs.
 Direct PNGs still require durable artifact registration and a source
 provenance policy before managed promotion.
+
+### Blind and informed evaluations
+
+The evaluation module creates two neutrally named, metadata-free PNG
+presentations and retains the randomized identity mapping privately in
+the experiment database. Original artifact bytes and presentation hashes
+are distinct. Prepare a blind task using two evidence IDs, an objective,
+and a new output directory; use --local evidence:id=/path/to/image.png for
+a direct PNG not registered in the artifact store.
+
+    python -m tools.evaluate_experiment --db /path/to/lineage.sqlite blind LEFT RIGHT --objective "Compare detail" --out /path/to/blind
+    python -m tools.evaluate_experiment --db /path/to/lineage.sqlite submit TASK --evaluator MODEL_OR_SESSION --response response.json
+    python -m tools.evaluate_experiment --db /path/to/lineage.sqlite inform TASK --out /path/to/informed
+
+Attach A.png and B.png from the blind bundle with its PROMPT.txt. For the
+informed phase use the same presentation images, the informed PROMPT.txt,
+and EVIDENCE.json. The informed task references immutable blind responses
+and recorded parameter differences; unmatched topology is identified as
+such. Evaluator judgments and alternative hypotheses are stored separately.
+No external calls, fabricated evaluations, automatic consensus or causal
+claims are made by this module.
