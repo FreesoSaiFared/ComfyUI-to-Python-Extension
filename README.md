@@ -362,3 +362,17 @@ are not accepted in managed execution: materialize a new script before
 registration. A profile patch reference is provenance, not an instruction
 to execute or fetch a patch. Other loader types and full runtime acceptance
 remain outside this initial adapter.
+
+### Isolated renderd integration acceptance
+
+On the render host, run the installed worker, queue store and supervisor
+against a temporary store and a small CPU-only ComfyUI-compatible runtime
+fixture:
+
+    python -m tools.accept_renderd_fixture --worker-root /path/to/renderd/v1 --receipt NEW_RECEIPT.json
+
+This exercises real staging, handler selection, child-process dispatch,
+terminal evidence, result collection, PNG byte identity, seed rejection,
+and queue events. The fixture does not contact the live renderer or load
+the actual ComfyUI runtime. Its ephemeral artifact store is deleted;
+the acceptance receipt retains the observed manifest and output evidence.
