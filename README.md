@@ -408,3 +408,18 @@ requests, no submission controls and no blind task identity mappings.
 Open index.html locally; verify MANIFEST.sha256 from the snapshot root.
 The snapshot is private because original images and evidence include
 generation metadata. At most 64 observations per snapshot are supported.
+
+### Gallery evaluation handoff
+
+Select two images and an objective in the private gallery, then copy
+the generated selection JSON into a file. Prepare a blind bundle using:
+
+    python -m tools.evaluate_experiment --db /path/to/lineage.sqlite from-gallery selection.json --gallery /path/to/gallery --out NEW_DIRECTORY
+
+The handoff verifies evidence identity and exact gallery image bytes.
+Share only A.png, B.png and PROMPT.txt with an independent blind
+evaluator, not the gallery or selection request. Store the returned
+assessment using the existing submit command. Informed assessments
+are displayed separately for the selected pair in a newly exported
+gallery; pending blind mappings and blind judgments are not displayed.
+The gallery is a snapshot, not an automatic submission interface.

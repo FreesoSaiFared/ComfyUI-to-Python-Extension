@@ -13,6 +13,9 @@ from comfyui_to_python.experiments.evaluation import (
 )
 
 
+from comfyui_to_python.experiments.evaluation_handoff import prepare_selection
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", required=True)
@@ -25,6 +28,10 @@ def main():
     blind.add_argument(
         "--local", action="append", default=[], help="evidence:id=/local/image.png"
     )
+    selected = sub.add_parser("from-gallery")
+    selected.add_argument("selection")
+    selected.add_argument("--gallery", required=True)
+    selected.add_argument("--out", required=True)
     informed = sub.add_parser("inform")
     informed.add_argument("task")
     informed.add_argument("--out", required=True)
@@ -43,6 +50,10 @@ def main():
                 args.objective,
                 args.out,
                 local_files=dict(x.split("=", 1) for x in args.local),
+            )
+        elif args.action == "from-gallery":
+            key = prepare_selection(
+                db, json.loads(Path(args.selection).read_text()), args.gallery, args.out
             )
         elif args.action == "inform":
             key = informed_task(db, args.task, args.out)

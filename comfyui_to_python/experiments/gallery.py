@@ -11,6 +11,8 @@ from pathlib import Path
 from .ingest import CoordinatorReader, decode_png, digest_ref, MAX_BLOB
 from .lineage import canonical_text, scalar_delta, artifact_id
 
+from .evaluation_handoff import informed_assessments
+
 EVIDENCE = re.compile(r"evidence:[0-9a-f]{64}")
 
 
@@ -59,11 +61,13 @@ def build_gallery(db_path, output, local_files=None, reader=None):
             "SELECT name FROM sqlite_master WHERE type='table' AND name='evaluation_tasks'"
         ).fetchone()
         counts = {}
+        assessments = {}
         if tasks:
             # Only aggregate counts; never export private blind-task mappings.
             counts = dict(
                 db.execute("SELECT phase,count(*) FROM evaluation_tasks GROUP BY phase")
             )
+            assessments = informed_assessments(db)
     finally:
         db.close()
     if not rows:
@@ -137,7 +141,12 @@ def build_gallery(db_path, output, local_files=None, reader=None):
                 ensure_ascii=False,
                 allow_nan=False,
             )
-        model = {"items": items, "comparisons": pairs, "evaluation_task_counts": counts}
+        model = {
+            "items": items,
+            "comparisons": pairs,
+            "evaluation_task_counts": counts,
+            "informed_assessments": assessments,
+        }
         payload = (
             json.dumps(model, ensure_ascii=True, allow_nan=False)
             .replace("<", "\\u003c")
@@ -181,14 +190,19 @@ button{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pair img{width:100%;height:340px;object-fit:contain;background:#101316}label{display:block;color:var(--muted);margin-bottom:5px}
 select{max-width:100%;width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto;background:#11161b;padding:12px;border:1px solid var(--line)}
-code{overflow-wrap:anywhere;font-size:12px}section{margin-bottom:24px}@media(max-width:620px){main{padding:14px}.pair{grid-template-columns:1fr}.pair img{height:240px}}
+textarea{width:100%;background:#11161b;color:var(--text);border:1px solid var(--line);padding:10px;font:inherit}code{overflow-wrap:anywhere;font-size:12px}section{margin-bottom:24px}@media(max-width:620px){main{padding:14px}.pair{grid-template-columns:1fr}.pair img{height:240px}}
 </style></head><body><main><header><h1>Superfluid / Experiment evidence</h1>
 <p>Private snapshot of observed images. Recorded differences are not causal findings. Runtime and model controls may be incomplete.</p><p id="count"></p></header>
 <section><h2>Observed images</h2><div id="grid" class="grid"></div></section>
 <section class="compare"><h2>Compare observations</h2><div class="pair">
 <div><label for="left">A</label><select id="left"></select><img id="imageA" alt="Observation A"><p id="infoA"></p></div>
 <div><label for="right">B</label><select id="right"></select><img id="imageB" alt="Observation B"><p id="infoB"></p></div></div>
-<h2>Recorded parameter / graph differences</h2><p>Exact source records, including structural differences. No automatic dispatch or promotion.</p><pre id="delta" aria-live="polite"></pre></section>
+<h2>Recorded parameter / graph differences</h2><p>Exact source records, including structural differences. No automatic dispatch or promotion.</p><pre id="delta" aria-live="polite"></pre>
+<h2>Adversarial evaluation</h2><p>Prepare a private selection request; use a separate evaluator session with only the stripped A/B PNGs and prompt. Do not send this gallery to a blind evaluator.</p>
+<label for="objective">Evaluation objective</label><textarea id="objective" rows="2" maxlength="4000">Compare composition, detail, visible defects and aesthetic coherence.</textarea>
+<div class="controls"><button id="prepare" type="button">Prepare selection JSON</button></div>
+<label for="selection">Selection request (copy to a JSON file)</label><textarea id="selection" readonly rows="6"></textarea>
+<p>Completed informed assessments for this pair (individual judgments, no consensus score):</p><pre id="assessments"></pre></section>
 </main><script id="model" type="application/json">__MODEL__</script><script>
 "use strict";
 const model=JSON.parse(document.getElementById("model").textContent);
@@ -217,7 +231,18 @@ function refresh(){
   byId("image"+s).src=r.image;byId("info"+s).textContent=r.verification+" | "+r.controls;
  }
  byId("delta").textContent=a.id===b.id?"Select distinct observations.":model.comparisons[a.id+"|"+b.id];
+ byId("assessments").textContent=model.informed_assessments[a.id+"|"+b.id]||"No informed assessments recorded.";
+ byId("selection").value="";
+ byId("prepare").disabled=a.artifact===b.artifact;
 }
+byId("prepare").addEventListener("click",()=>{
+ const a=model.items.find(r=>r.id===left.value),b=model.items.find(r=>r.id===right.value);
+ const objective=byId("objective").value.trim();
+ if(a.artifact===b.artifact||!objective){byId("selection").value="Select distinct images and enter an objective.";return;}
+ const identity=r=>({evidence_id:r.id,artifact_id:r.artifact});
+ byId("selection").value=JSON.stringify({schema:"superfluid.evaluation-selection.v1",left:identity(a),right:identity(b),objective},null,2);
+});
+byId("objective").addEventListener("input",()=>{byId("selection").value="";});
 left.selectedIndex=0;right.selectedIndex=Math.min(1,model.items.length-1);
 left.addEventListener("change",refresh);right.addEventListener("change",refresh);refresh();
 </script></body></html>"""
