@@ -239,3 +239,21 @@ exactly once; managed queue_size must be 1. The coordinator stages the
 files and owns the canonical Contact Card. Additional receipt provenance
 is local evidence until explicitly ingested by the coordinator. Other
 save-node formats, video and custom output adapters are not yet supported.
+
+### Experimental lineage
+
+The isolated SQLite WAL adjacency store in
+comfyui_to_python/experiments/lineage.py distinguishes configurations (cfg:),
+observations (obs:) and content-addressed artifacts (art:). Comparisons
+require explicitly matching runtime, model/input asset references, output
+selection and fixed seed policy; this does not prove that the declared
+controls are true or that outputs are deterministic. Observations hash
+actual local bytes and carry an evidence reference. Receipt verification
+and central ingestion are separate future adapters.
+
+A parameter-difference edge describes a comparison, not a causal or
+historical derivation. Derivations require explicit observation IDs and
+evidence. missing_intermediates proposes bounded subsets of changes
+between observed endpoints, prioritizing single-factor tests. Candidates
+remain unobserved until a real observation is recorded. No scheduling,
+generation, shared database mutation or predicted quality is implied.
