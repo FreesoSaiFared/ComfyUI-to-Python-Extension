@@ -209,3 +209,16 @@ decimal-string seed inputs remain typed. Compatible save nodes receive
 `superfluid.realized_seeds` (decimal strings keyed by node and input) and
 `seed_mode` metadata. This controls seed selection, not bit-identical GPU
 determinism or arbitrary custom-node randomness.
+
+### Controlled parameter patches
+
+Set SUPERFLUID_PATCH_FILE to a JSON file with schema superfluid.patch.v1,
+base_recipe_sha256 from --superfluid-describe, and changes containing
+node, input, before, and after. Only existing scalar inputs explicitly
+listed in patchable_inputs are accepted, with exact types and expected
+values. Linked inputs, topology, no-ops, duplicates, and invalid seeds
+are rejected. Patches require fixed seed mode. Actual Python calls read
+the effective graph, including loader arguments. Original recipe remains
+immutable; changed runs omit stale frontend metadata and retain the
+effective API prompt, normalized changes and pre-execution prompt digest.
+Node-specific bounds and allowed enum values still require backend validation.

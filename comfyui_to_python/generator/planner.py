@@ -44,6 +44,7 @@ class WorkflowPlanner:
         code = []
         initialized_objects = {}
         custom_nodes = False
+        patchable_inputs = {}
 
         for idx, data, is_special_function in load_order:
             inputs, class_type = data["inputs"], data["class_type"]
@@ -111,6 +112,21 @@ class WorkflowPlanner:
                 idx, inputs, input_value_types, is_special_function
             )
 
+            # Literal scalar arguments are looked up at runtime, never compiled
+            # into calls independently of the patched API prompt.
+            for key, value in list(inputs.items()):
+                original = data["inputs"].get(key)
+                if (
+                    key not in hidden_inputs
+                    and key in data["inputs"]
+                    and type(original) in (str, int, float, bool)
+                ):
+                    patchable_inputs.setdefault(str(idx), []).append(key)
+                    if key not in ("seed", "noise_seed"):
+                        inputs[key] = {
+                            "variable_name": f'prompt[{str(idx)!r}]["inputs"][{key!r}]'
+                        }
+
             target_lines = special_functions_code if is_special_function else code
             if seed_sync_code:
                 target_lines.extend(seed_sync_code)
@@ -133,6 +149,7 @@ class WorkflowPlanner:
             metadata_workflow_data=metadata_workflow_data,
             queue_size=queue_size,
             custom_nodes=custom_nodes,
+            patchable_inputs=patchable_inputs,
         )
 
     def create_function_call_code(
@@ -167,7 +184,11 @@ class WorkflowPlanner:
             seed_variable = f"node_{self.sanitize_node_id(str(node_id))}_{self.clean_variable_name(key)}"
             value = inputs[key]
             linked = isinstance(value, dict) and "variable_name" in value
-            value_code = value["variable_name"] if linked else repr(value)
+            value_code = (
+                value["variable_name"]
+                if linked
+                else f'prompt[{str(node_id)!r}]["inputs"][{key!r}]'
+            )
             as_string = input_value_types.get(key) == "STRING"
             randomize = "False" if linked else 'seed_mode == "random"'
             seed_sync_lines.append(

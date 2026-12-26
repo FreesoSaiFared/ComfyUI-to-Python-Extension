@@ -19,6 +19,7 @@ from .generated_helpers import (
 )
 from .model import GenerationPlan
 from .seed_policy import resolve_seed
+from .parameter_patch import apply_parameter_patch, canonical_digest
 
 
 class WorkflowRenderer:
@@ -41,6 +42,7 @@ class WorkflowRenderer:
             "recipe_sha256": recipe_hash,
             "queue_size": plan.queue_size,
             "has_frontend_workflow": plan.metadata_workflow_data is not None,
+            "patchable_inputs": plan.patchable_inputs,
         }
         workflow_literal = self.format_python_literal(plan.workflow_data)
         if plan.metadata_workflow_data is None:
@@ -54,6 +56,8 @@ class WorkflowRenderer:
         for func in [
             get_value_at_index,
             resolve_seed,
+            canonical_digest,
+            apply_parameter_patch,
             get_comfyui_path,
             find_path,
             add_comfyui_directory_to_sys_path,
@@ -66,6 +70,9 @@ class WorkflowRenderer:
         static_imports = [
             "# Imports",
             "import json",
+            "import copy",
+            "import hashlib",
+            "import math",
             "import os",
             "import random",
             "import sys",
@@ -108,15 +115,30 @@ class WorkflowRenderer:
             '    seed_mode = os.environ.get("SUPERFLUID_SEED_MODE", "fixed")',
             '    if seed_mode not in ("fixed", "random"):',
             '        raise ValueError("SUPERFLUID_SEED_MODE must be fixed or random")',
+            '    patch_path = os.environ.get("SUPERFLUID_PATCH_FILE")',
+            "    patch = None",
+            "    if patch_path:",
+            '        with open(patch_path, encoding="utf-8") as file:',
+            "            patch = json.load(file)",
+            '    if patch is not None and seed_mode != "fixed":',
+            '        raise ValueError("Controlled patches require fixed seed mode")',
+            '    recipe = {"api_prompt": build_workflow(), "frontend_workflow": (build_extra_pnginfo() or {}).get("workflow"), "queue_size": SUPERFLUID_MANIFEST["queue_size"]}',
+            '    patched, changes = apply_parameter_patch(recipe, SUPERFLUID_MANIFEST, SUPERFLUID_MANIFEST["patchable_inputs"], patch)',
             "    bootstrap_comfyui_runtime()",
             "    add_extra_model_paths()",
             "    prompt.clear()",
-            "    prompt.update(build_workflow())",
+            "    prompt.update(patched)",
+            "    extra_pnginfo.clear()",
+            "    extra_pnginfo.update(build_extra_pnginfo() or {})",
             '    extra_pnginfo["superfluid"] = dict(SUPERFLUID_MANIFEST)',
             '    extra_pnginfo["superfluid"]["execution_id"] = str(uuid.uuid4())',
             '    extra_pnginfo["superfluid"]["iteration"] = -1',
             '    extra_pnginfo["superfluid"]["seed_mode"] = seed_mode',
             '    extra_pnginfo["superfluid"]["realized_seeds"] = {}',
+            '    extra_pnginfo["superfluid"]["parameter_changes"] = changes',
+            '    extra_pnginfo["superfluid"]["effective_prompt_sha256"] = canonical_digest(patched)',
+            "    if changes:",
+            '        extra_pnginfo.pop("workflow", None)',
         ]
         if custom_nodes_call:
             execution_section.append(f"    {custom_nodes_call}")

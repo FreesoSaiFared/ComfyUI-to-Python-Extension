@@ -195,7 +195,7 @@ class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
             'PowerLoraLoaderHeaderWidget={"type": "PowerLoraLoaderHeaderWidget"}',
             generated,
         )
-        self.assertIn('**{"\\u2795 Add Lora": ""}', generated)
+        self.assertIn('**{"\\u2795 Add Lora": prompt["631"]["inputs"]', generated)
         self.assertNotIn('➕ Add Lora=""', generated)
 
     def test_export_sanitizes_subgraph_identifiers_for_upscaler_workflows(self):
