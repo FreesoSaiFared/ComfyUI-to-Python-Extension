@@ -130,6 +130,10 @@ class WorkflowPlanner:
             target_lines = special_functions_code if is_special_function else code
             if seed_sync_code:
                 target_lines.extend(seed_sync_code)
+            if class_type == "SaveImage":
+                target_lines.append(
+                    f'if receipt_context["managed"]: {initialized_objects[class_type]}.output_dir = receipt_context["root"]'
+                )
             target_lines.append(
                 self.create_function_call_code(
                     initialized_objects[class_type],
@@ -140,6 +144,11 @@ class WorkflowPlanner:
                     **inputs,
                 )
             )
+            if class_type == "SaveImage":
+                target_lines.append(
+                    f"save_receipt_outputs({str(idx)!r}, {executed_variables[idx]}, "
+                    f"{initialized_objects[class_type]}.output_dir, prompt, extra_pnginfo, output_receipts, receipt_context)"
+                )
 
         return GenerationPlan(
             import_statements=import_statements,

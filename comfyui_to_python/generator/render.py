@@ -20,6 +20,7 @@ from .generated_helpers import (
 from .model import GenerationPlan
 from .seed_policy import resolve_seed
 from .parameter_patch import apply_parameter_patch, canonical_digest
+from .output_receipt import output_context, save_receipt_outputs, finish_output_receipt
 
 
 class WorkflowRenderer:
@@ -58,6 +59,9 @@ class WorkflowRenderer:
             resolve_seed,
             canonical_digest,
             apply_parameter_patch,
+            output_context,
+            save_receipt_outputs,
+            finish_output_receipt,
             get_comfyui_path,
             find_path,
             add_comfyui_directory_to_sys_path,
@@ -73,6 +77,9 @@ class WorkflowRenderer:
             "import copy",
             "import hashlib",
             "import math",
+            "import re",
+            "import tempfile",
+            "from pathlib import Path",
             "import os",
             "import random",
             "import sys",
@@ -124,6 +131,8 @@ class WorkflowRenderer:
             '        raise ValueError("Controlled patches require fixed seed mode")',
             '    recipe = {"api_prompt": build_workflow(), "frontend_workflow": (build_extra_pnginfo() or {}).get("workflow"), "queue_size": SUPERFLUID_MANIFEST["queue_size"]}',
             '    patched, changes = apply_parameter_patch(recipe, SUPERFLUID_MANIFEST, SUPERFLUID_MANIFEST["patchable_inputs"], patch)',
+            '    receipt_context = output_context(SUPERFLUID_MANIFEST["queue_size"])',
+            "    output_receipts = []",
             "    bootstrap_comfyui_runtime()",
             "    add_extra_model_paths()",
             "    prompt.clear()",
@@ -133,6 +142,8 @@ class WorkflowRenderer:
             '    extra_pnginfo["superfluid"] = dict(SUPERFLUID_MANIFEST)',
             '    extra_pnginfo["superfluid"]["execution_id"] = str(uuid.uuid4())',
             '    extra_pnginfo["superfluid"]["iteration"] = -1',
+            '    if receipt_context["managed"]:',
+            '        extra_pnginfo["superfluid"]["job_id"] = receipt_context["job_id"]',
             '    extra_pnginfo["superfluid"]["seed_mode"] = seed_mode',
             '    extra_pnginfo["superfluid"]["realized_seeds"] = {}',
             '    extra_pnginfo["superfluid"]["parameter_changes"] = changes',
@@ -170,6 +181,7 @@ class WorkflowRenderer:
         )
         execution_section.extend(
             [
+                "        finish_output_receipt(output_receipts, receipt_context, extra_pnginfo)",
                 "    finally:",
                 "        cleanup_comfyui_runtime(unload_models=unload_models)",
             ]

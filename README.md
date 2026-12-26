@@ -222,3 +222,20 @@ the effective graph, including loader arguments. Original recipe remains
 immutable; changed runs omit stale frontend metadata and retain the
 effective API prompt, normalized changes and pre-execution prompt digest.
 Node-specific bounds and allowed enum values still require backend validation.
+
+### Saved image receipts
+
+Generated scripts collect built-in SaveImage outputs from the returned UI
+image list, hash actual PNG bytes, and write an atomic execution receipt
+(default superfluid-<execution-id>.json; override SUPERFLUID_RESULT_FILE).
+Each record includes node/batch/iteration, artifact SHA-256, exact byte
+count, realized graph and upstream seed map. A single unambiguous upstream
+seed is represented as a decimal string; no seed is invented for ambiguous
+or nongenerative outputs.
+
+Managed execution honors the existing RENDER_REQUEST, RENDER_OUTPUT_DIR
+and RENDER_RESULT environment contract. The selected node/batch must exist
+exactly once; managed queue_size must be 1. The coordinator stages the
+files and owns the canonical Contact Card. Additional receipt provenance
+is local evidence until explicitly ingested by the coordinator. Other
+save-node formats, video and custom output adapters are not yet supported.
