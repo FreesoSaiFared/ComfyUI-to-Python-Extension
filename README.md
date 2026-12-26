@@ -437,7 +437,11 @@ control evidence. Managed records also require matching coordinator job
 and script artifact identity. It atomically stores receipt bytes and the
 configuration/observation association and rejects conflicting execution
 coordinates. A local manifest match is not proof of the executed code;
-partial control capture is not exhaustive runtime attestation. Distinct
-materialized recipe hashes remain separate comparison strata until
-parent-chain reconciliation is implemented. Historical images without
-matching receipts remain unclassified.
+partial control capture is not exhaustive runtime attestation. For materialized recipes, supply every parent script using repeated
+--parent PATH arguments. Each parent byte hash, manifest identity,
+nonrecipe AST and exact transformation is checked; the verified root
+recipe digest becomes the comparison stratum. Without parent files,
+the immediate recipe retains its own stratum. Supply the chain at
+first admission; existing immutable execution bindings cannot be
+reassigned by replay. Historical images without matching receipts
+remain unclassified.

@@ -10,6 +10,7 @@ from .ingest import decode_png, digest_ref, MAX_BLOB
 from .lineage import configuration, canonical_text, artifact_id
 from .evaluation import lookup, ident
 from tools.read_recipe import read_recipe
+from .ancestry import verify_ancestry
 
 
 def bounded(path):
@@ -30,6 +31,7 @@ def reconcile(
     node_id,
     batch_index=0,
     iteration=0,
+    parents=(),
 ):
     """Atomic admission of matching local evidence; runtime claims remain partial.
 
@@ -215,10 +217,9 @@ def reconcile(
         or row["seed"] != (next(iter(seed_values)) if seed_values else None)
     ):
         raise ValueError("Output seed disagreement")
-    # Keep materialized recipes in their own stratum until parent-chain
-    # verification is implemented. No claim of exhaustive dependency coverage.
+    chain = verify_ancestry(source_bytes, source, parents)
     cfg = configuration(
-        m["recipe_sha256"],
+        chain[-1]["recipe_sha256"],
         graph,
         {
             "runtime_ref": controls["runtime_ref"],
@@ -249,6 +250,7 @@ def reconcile(
         "source_identity": (
             "managed_hash_matched" if p["workflow_ref"] else "local_manifest_matched"
         ),
+        "verified_script_chain": chain,
         "control_status": controls["status"],
         "gaps": snapshot["gaps"],
         "limitations": controls["limitations"],

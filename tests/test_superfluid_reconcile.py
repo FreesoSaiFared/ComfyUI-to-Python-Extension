@@ -169,3 +169,40 @@ class ReconcileTest(unittest.TestCase):
         _, _, result = self.generate("a")
         with self.assertRaisesRegex(ValueError, "Receipt output mismatch"):
             self.admit((key, image, result))
+
+    def test_materialized_chain_to_recommendation(self):
+        from tools.materialize_variation import materialize
+
+        first = self.admit(self.generate("base-output"))
+        base = self.script
+        target = copy.deepcopy(self.graph)
+        target["1"]["inputs"]["seed"] = 8
+        target["2"]["inputs"]["filename_prefix"] = "variant"
+        child = self.root / "child.py"
+        child.write_bytes(materialize(base, target)[0])
+        self.script = child
+        self.ns = {"__name__": "fixture", "__file__": str(child)}
+        exec(compile(child.read_bytes(), str(child), "exec"), self.ns)
+        for hook in (
+            "bootstrap_comfyui_runtime",
+            "add_extra_model_paths",
+            "cleanup_comfyui_runtime",
+        ):
+            self.ns[hook] = lambda *a, **k: None
+        entry = self.generate("child-output")
+        second = reconcile(self.store, *entry, child, node_id="2", parents=[base])
+        self.assertEqual(len(second["reconciliation"]["verified_script_chain"]), 2)
+        self.assertEqual(
+            first["configuration"]["recipe_sha256"],
+            second["configuration"]["recipe_sha256"],
+        )
+        self.assertEqual(
+            len(
+                recommend(
+                    self.store,
+                    first["configuration"]["id"],
+                    second["configuration"]["id"],
+                )["candidates"]
+            ),
+            2,
+        )
