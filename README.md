@@ -173,3 +173,29 @@ Lifecycle notes:
   set `COMFYUI_PATH`
 - models or paths are missing at runtime:
   verify the target ComfyUI install and its `extra_model_paths.yaml`
+
+## Superfluid recipe round-trip (fork)
+
+Each newly exported script embeds a versioned manifest, unique export UUID,
+and SHA-256 of its canonical API graph, frontend graph and queue size.
+The script can print its manifest or either graph without initializing CUDA:
+
+```bash
+python workflow_api.py --superfluid-describe
+python workflow_api.py --superfluid-export-api > workflow_api.json
+python workflow_api.py --superfluid-export-comfy > workflow.json
+```
+
+For untrusted scripts, do not run them. Extract literal data instead:
+
+```bash
+python tools/read_recipe.py workflow_api.py --format frontend_workflow
+```
+
+The generated runtime passes script identity, execution UUID and iteration
+to compatible save nodes as extra metadata. The API prompt records the
+realized seeds where supported by the upstream exporter. A recipe hash
+identifies recipe data, not the integrity of arbitrary Python code; record
+the full source hash and output blob hash separately in the job service.
+Frontend reconstruction is available only if the frontend graph was supplied.
+Cross-engine conversion is not implied by this manifest.

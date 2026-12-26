@@ -1,4 +1,7 @@
 import inspect
+import hashlib
+import json
+import uuid
 from pprint import pformat
 from typing import Any
 
@@ -21,6 +24,23 @@ class WorkflowRenderer:
     """Render a generation plan into the final standalone Python source."""
 
     def render(self, plan: GenerationPlan) -> str:
+        recipe = {
+            "api_prompt": plan.workflow_data,
+            "frontend_workflow": plan.metadata_workflow_data,
+            "queue_size": plan.queue_size,
+        }
+        recipe_hash = hashlib.sha256(
+            json.dumps(
+                recipe, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+        ).hexdigest()
+        manifest = {
+            "schema": "superfluid.recipe.v1",
+            "script_id": str(uuid.uuid4()),
+            "recipe_sha256": recipe_hash,
+            "queue_size": plan.queue_size,
+            "has_frontend_workflow": plan.metadata_workflow_data is not None,
+        }
         workflow_literal = self.format_python_literal(plan.workflow_data)
         if plan.metadata_workflow_data is None:
             extra_pnginfo_literal = "None"
@@ -47,6 +67,7 @@ class WorkflowRenderer:
             "import os",
             "import random",
             "import sys",
+            "import uuid",
             "from typing import Sequence, Mapping, Any, Union",
         ] + func_strings
 
@@ -63,6 +84,8 @@ class WorkflowRenderer:
 
         workflow_section = [
             "# Workflow data",
+            f"SUPERFLUID_MANIFEST = {self.format_python_literal(manifest)}",
+            "",
             "def build_workflow() -> dict[str, Any]:",
             f"    return {workflow_literal}",
             "",
@@ -72,6 +95,9 @@ class WorkflowRenderer:
             "workflow = build_workflow()",
             "prompt = json.loads(json.dumps(workflow))",
             "extra_pnginfo = build_extra_pnginfo()",
+            "if extra_pnginfo is None:",
+            "    extra_pnginfo = {}",
+            'extra_pnginfo["superfluid"] = dict(SUPERFLUID_MANIFEST)',
         ]
 
         execution_section = [
@@ -79,6 +105,8 @@ class WorkflowRenderer:
             "def main(unload_models: bool | None = None):",
             "    bootstrap_comfyui_runtime()",
             "    add_extra_model_paths()",
+            '    extra_pnginfo["superfluid"]["execution_id"] = str(uuid.uuid4())',
+            '    extra_pnginfo["superfluid"]["iteration"] = -1',
         ]
         if custom_nodes_call:
             execution_section.append(f"    {custom_nodes_call}")
@@ -100,6 +128,9 @@ class WorkflowRenderer:
             ).splitlines()
         )
         execution_section.append(f"            for q in range({plan.queue_size}):")
+        execution_section.append(
+            '                extra_pnginfo["superfluid"]["iteration"] = q'
+        )
         execution_section.extend(
             self.build_function_body(
                 plan.loop_code, "pass", indentation="                "
@@ -115,7 +146,17 @@ class WorkflowRenderer:
         entrypoint_section = [
             "# Entrypoint",
             'if __name__ == "__main__":',
-            "    main()",
+            '    if len(sys.argv) == 2 and sys.argv[1] == "--superfluid-describe":',
+            "        print(json.dumps(SUPERFLUID_MANIFEST, indent=2))",
+            '    elif len(sys.argv) == 2 and sys.argv[1] == "--superfluid-export-api":',
+            "        print(json.dumps(build_workflow(), indent=2, ensure_ascii=False))",
+            '    elif len(sys.argv) == 2 and sys.argv[1] == "--superfluid-export-comfy":',
+            "        metadata = build_extra_pnginfo()",
+            '        if metadata is None or "workflow" not in metadata:',
+            '            raise SystemExit("Frontend workflow unavailable; use --superfluid-export-api")',
+            '        print(json.dumps(metadata["workflow"], indent=2, ensure_ascii=False))',
+            "    else:",
+            "        main()",
         ]
 
         final_code = "\n".join(
