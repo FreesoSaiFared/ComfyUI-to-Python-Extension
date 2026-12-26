@@ -376,3 +376,20 @@ terminal evidence, result collection, PNG byte identity, seed rejection,
 and queue events. The fixture does not contact the live renderer or load
 the actual ComfyUI runtime. Its ephemeral artifact store is deleted;
 the acceptance receipt retains the observed manifest and output evidence.
+
+### Materialize immutable managed variations
+
+Regenerate older resident exports using the current exporter, then run:
+
+    python -m tools.materialize_variation SOURCE.py TARGET.json --out NEW_DIRECTORY
+
+The target may also be a validated recommendation configuration with
+--candidate. The tool checks the base and scalar changes, verifies
+current managed helpers and runtime prompt lookups, replaces only the
+three recipe literals, checks nonrecipe AST equality and roundtrips the
+result. It writes entry.py and materialization.json with a new recipe
+and script identity, parent script and recipe hashes, and exact changes.
+The lineage is retained in embedded metadata and output receipts.
+Only use trusted exporter output; static checks are not a sandbox or
+proof of runtime behavior. The new script requires separate artifact
+registration and runtime acceptance; no job is submitted by this tool.

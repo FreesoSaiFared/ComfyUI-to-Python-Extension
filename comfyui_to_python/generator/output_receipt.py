@@ -122,6 +122,7 @@ def save_receipt_outputs(node_id, result, root, prompt, metadata, receipts, cont
                 "realized_seeds": copy.deepcopy(realized),
                 "parameter_changes": copy.deepcopy(sf.get("parameter_changes", [])),
                 "input_bindings": copy.deepcopy(sf.get("input_bindings", [])),
+                "materialized_from": copy.deepcopy(sf.get("materialized_from")),
             },
         }
         record["provenance"]["realized_prompt_sha256"] = hashlib.sha256(
