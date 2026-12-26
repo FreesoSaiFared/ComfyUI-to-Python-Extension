@@ -316,3 +316,18 @@ not expected image quality, and does not dispatch jobs.
 The output changes are relative to the source configuration, not an
 executable patch against the original recipe. Verified controls and
 backend parameter validation remain separate prerequisites.
+
+### Low-memory upgrade of an existing resident export
+
+A legacy Python export from the resident ComfyUI /saveasscript endpoint can
+be re-rendered without importing ComfyUI or executing the legacy script:
+
+    python -m tools.reexport_resident LEGACY.py OUTPUT.py
+
+This narrowly scoped AST adapter checks each graph node, literal argument,
+link and supported legacy seed assignment against the original graph and
+regenerates code with the current exporter. Unsupported call structures
+are rejected. This is not a general Python converter or a substitute for
+runtime validation against the installed node implementations. The output
+must be tested before managed execution. The i9ES PromptServer compatibility
+delta is preserved in this development branch; live deployment is separate.

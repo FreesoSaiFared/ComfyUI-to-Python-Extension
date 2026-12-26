@@ -148,12 +148,17 @@ def import_custom_nodes() -> None:
     sys.path.insert(0, comfyui_path)
 
     import server
+    from app.assets.manager import default_asset_manager
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
-    server_instance = server.PromptServer(loop)
-    execution.PromptQueue(server_instance)
-    asyncio.run(init_extra_nodes())
+    # AI Linux manual vendor delta, ComfyUI v0.39.2:
+    # PromptServer requires an AssetManager and creates PromptQueue internally.
+    # Old one-argument constructor fails before any generated Python can run.
+    server_instance = server.PromptServer(loop, default_asset_manager())
+    if getattr(server_instance, "prompt_queue", None) is None:
+        execution.PromptQueue(server_instance)
+    loop.run_until_complete(init_extra_nodes(init_api_nodes=False))
 
 
 def get_node_class_mappings() -> dict:
