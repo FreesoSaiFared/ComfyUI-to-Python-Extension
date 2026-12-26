@@ -299,3 +299,20 @@ and recorded parameter differences; unmatched topology is identified as
 such. Evaluator judgments and alternative hypotheses are stored separately.
 No external calls, fabricated evaluations, automatic consensus or causal
 claims are made by this module.
+
+### Recommendation engine
+
+Given two observed configurations with matching declared controls, the
+read-only recommendation engine ranks missing subset configurations by
+the number of new single-parameter comparisons against observed neighbors.
+Ties favor fewer changes from the source. It separately recommends
+replication where fewer than two execution IDs exist. Recorded A/B
+assessments are oriented to the endpoints and preserved individually
+rather than aggregated. The ranking measures information opportunities,
+not expected image quality, and does not dispatch jobs.
+
+    python -m tools.recommend_experiments --db /path/to/lineage.sqlite SOURCE TARGET --limit 12
+
+The output changes are relative to the source configuration, not an
+executable patch against the original recipe. Verified controls and
+backend parameter validation remain separate prerequisites.
