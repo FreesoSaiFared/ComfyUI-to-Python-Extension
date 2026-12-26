@@ -257,3 +257,24 @@ evidence. missing_intermediates proposes bounded subsets of changes
 between observed endpoints, prioritizing single-factor tests. Candidates
 remain unobserved until a real observation is recorded. No scheduling,
 generation, shared database mutation or predicted quality is implied.
+
+### Read-only evidence intake
+
+Use the separate experiment database, never renderd's queue database.
+The job adapter reads the fixed loopback coordinator and private artifact
+origin, checks completed status, contiguous terminal events, manifest and
+recipe byte hashes, matching output IDs and actual PNG hashes/lengths,
+then records decoded PNG metadata. Direct PNG intake can match a local
+benchmark output record, but does not confer coordinator job identity or
+promotion eligibility. Runtime/model identities remain unverified until
+independently captured. Intake does not create controlled configurations,
+stage new artifacts, authorize promotion, or dispatch jobs.
+
+From the checkout (Pillow required):
+
+    python -m tools.ingest_evidence --db /path/to/lineage.sqlite job job:<ULID>
+    python -m tools.ingest_evidence --db /path/to/lineage.sqlite png /path/to/image.png
+
+The database retains records and references, not duplicate image blobs.
+Direct PNGs still require durable artifact registration and a source
+provenance policy before managed promotion.
