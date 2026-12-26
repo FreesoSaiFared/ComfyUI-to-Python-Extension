@@ -393,3 +393,18 @@ The lineage is retained in embedded metadata and output receipts.
 Only use trusted exporter output; static checks are not a sandbox or
 proof of runtime behavior. The new script requires separate artifact
 registration and runtime acceptance; no job is submitted by this tool.
+
+### Private static evidence gallery
+
+Export a read-only evidence snapshot without starting a service:
+
+    python -m tools.export_gallery --db /path/to/lineage.sqlite --out NEW_DIRECTORY --local evidence:id=/path/to/direct.png
+
+The gallery retains exact original image bytes and per-observation JSON,
+checks byte identity and decoded PNG metadata, and shows directional
+recorded graph comparisons. Python computes the differences to preserve
+uint64 seed precision. The HTML has no external assets, no network
+requests, no submission controls and no blind task identity mappings.
+Open index.html locally; verify MANIFEST.sha256 from the snapshot root.
+The snapshot is private because original images and evidence include
+generation metadata. At most 64 observations per snapshot are supported.
