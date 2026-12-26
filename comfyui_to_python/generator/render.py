@@ -20,6 +20,7 @@ from .generated_helpers import (
 from .model import GenerationPlan
 from .seed_policy import resolve_seed
 from .parameter_patch import apply_parameter_patch, canonical_digest
+from .managed_inputs import managed_hash, prepare_managed_inputs, verify_managed_inputs
 from .output_receipt import output_context, save_receipt_outputs, finish_output_receipt
 from .control_capture import (
     control_file_identity,
@@ -66,6 +67,9 @@ class WorkflowRenderer:
             canonical_digest,
             apply_parameter_patch,
             output_context,
+            managed_hash,
+            prepare_managed_inputs,
+            verify_managed_inputs,
             save_receipt_outputs,
             finish_output_receipt,
             control_file_identity,
@@ -145,6 +149,7 @@ class WorkflowRenderer:
             '    recipe = {"api_prompt": build_workflow(), "frontend_workflow": (build_extra_pnginfo() or {}).get("workflow"), "queue_size": SUPERFLUID_MANIFEST["queue_size"]}',
             '    patched, changes = apply_parameter_patch(recipe, SUPERFLUID_MANIFEST, SUPERFLUID_MANIFEST["patchable_inputs"], patch)',
             '    receipt_context = output_context(SUPERFLUID_MANIFEST["queue_size"])',
+            "    patched, input_bindings = prepare_managed_inputs(patched, SUPERFLUID_MANIFEST, receipt_context, seed_mode, patch, globals().get('__file__'))",
             "    output_receipts = []",
             "    bootstrap_comfyui_runtime()",
             "    add_extra_model_paths()",
@@ -161,7 +166,8 @@ class WorkflowRenderer:
             '    extra_pnginfo["superfluid"]["realized_seeds"] = {}',
             '    extra_pnginfo["superfluid"]["parameter_changes"] = changes',
             '    extra_pnginfo["superfluid"]["effective_prompt_sha256"] = canonical_digest(patched)',
-            "    if changes:",
+            '    extra_pnginfo["superfluid"]["input_bindings"] = input_bindings',
+            "    if changes or input_bindings:",
             '        extra_pnginfo.pop("workflow", None)',
         ]
         if custom_nodes_call:
@@ -177,7 +183,12 @@ class WorkflowRenderer:
                 '    if control_capture not in ("0", "1"):',
                 '        raise ValueError("SUPERFLUID_CAPTURE_CONTROLS must be 0 or 1")',
                 "    control_before = None",
+                "    previous_input_dir = None",
                 "    try:",
+                "        if input_bindings:",
+                "            import folder_paths",
+                "            previous_input_dir = folder_paths.get_input_directory()",
+                '            folder_paths.set_input_directory(receipt_context["input_root"])',
                 '        if control_capture == "1":',
                 "            import folder_paths",
                 "            from nodes import NODE_CLASS_MAPPINGS as control_node_mappings",
@@ -207,8 +218,11 @@ class WorkflowRenderer:
                 '            extra_pnginfo["superfluid"]["control_evidence"] = controls',
                 "            for receipt in output_receipts:",
                 '                receipt["provenance"]["control_evidence"] = controls',
+                "        verify_managed_inputs(receipt_context, input_bindings)",
                 "        finish_output_receipt(output_receipts, receipt_context, extra_pnginfo)",
                 "    finally:",
+                "        if previous_input_dir is not None:",
+                "            folder_paths.set_input_directory(previous_input_dir)",
                 "        cleanup_comfyui_runtime(unload_models=unload_models)",
             ]
         )

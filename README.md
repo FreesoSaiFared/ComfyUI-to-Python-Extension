@@ -346,3 +346,19 @@ API values; otherwise it omits the frontend and records the reason.
 Apply patch.json with SUPERFLUID_PATCH_FILE to the original script.
 API validation, deployment, actual execution and proof of unchanged
 model/runtime controls remain separate steps.
+
+### Managed Python input binding
+
+A generated script launched by renderd requires all four RENDER_REQUEST,
+RENDER_RESULT, RENDER_OUTPUT_DIR and RENDER_INPUT_DIR variables. It checks
+the staged entrypoint bytes against the registered artifact and the recipe
+digest against its manifest. For supported LoadImage/LoadImageMask nodes,
+the script checks the explicit binding and file digest before execution,
+uses the attempt-local ComfyUI input directory, and rechecks the input
+after execution. It records exact bindings and restores the previous
+input directory. Fixed, unambiguous seeds are required and the selected
+output's realized seed must match the request. Ambient parameter patches
+are not accepted in managed execution: materialize a new script before
+registration. A profile patch reference is provenance, not an instruction
+to execute or fetch a patch. Other loader types and full runtime acceptance
+remain outside this initial adapter.

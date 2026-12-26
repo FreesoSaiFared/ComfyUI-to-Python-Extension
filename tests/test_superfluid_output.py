@@ -85,6 +85,13 @@ class OutputTest(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
+            (root / "input").mkdir()
+            script = root / "entry.py"
+            script.write_text(code.getvalue())
+            ns["__file__"] = str(script)
+            script_artifact = (
+                "art:" + __import__("hashlib").sha256(script.read_bytes()).hexdigest()
+            )
             output_dir = root / "output"
             output_dir.mkdir()
             request = root / "request.json"
@@ -95,10 +102,20 @@ class OutputTest(unittest.TestCase):
                 json.dumps(
                     {
                         "job_id": job,
+                        "input_paths": {},
                         "request": {
                             "inputs": {
                                 "target_service": "svc:python-render",
-                                "recipe": {"artifact_id": artifact},
+                                "version": "render.job.v1",
+                                "generation_seed": "3299",
+                                "input_artifacts": [],
+                                "recipe": {
+                                    "artifact_id": script_artifact,
+                                    "kind": "python-entrypoint",
+                                    "recipe_sha256": ns["SUPERFLUID_MANIFEST"][
+                                        "recipe_sha256"
+                                    ],
+                                },
                                 "selection": {"node_id": "2", "batch_index": 1},
                             }
                         },
@@ -106,6 +123,7 @@ class OutputTest(unittest.TestCase):
                 )
             )
             env = {
+                "RENDER_INPUT_DIR": str(root / "input"),
                 "RENDER_REQUEST": str(request),
                 "RENDER_OUTPUT_DIR": str(output_dir),
                 "RENDER_RESULT": str(result),
@@ -126,7 +144,7 @@ class OutputTest(unittest.TestCase):
                     (row["node_id"], row["batch_index"], row["seed"]), ("2", i, "3299")
                 )
                 self.assertEqual(row["provenance"]["job_id"], job)
-                self.assertEqual(row["provenance"]["workflow_ref"], artifact)
+                self.assertEqual(row["provenance"]["workflow_ref"], script_artifact)
                 with Image.open(path) as image:
                     self.assertEqual(
                         json.loads(image.info["superfluid"])["job_id"], job

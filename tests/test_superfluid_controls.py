@@ -137,6 +137,13 @@ class ControlTest(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
+            (root / "input").mkdir()
+            script = root / "entry.py"
+            script.write_text(code.getvalue())
+            ns["__file__"] = str(script)
+            script_artifact = (
+                "art:" + __import__("hashlib").sha256(script.read_bytes()).hexdigest()
+            )
             out = root / "output"
             out.mkdir()
             req = root / "request.json"
@@ -145,10 +152,20 @@ class ControlTest(unittest.TestCase):
                 json.dumps(
                     {
                         "job_id": "job:01MASJ73JD24J8XYY892XF15X7",
+                        "input_paths": {},
                         "request": {
                             "inputs": {
                                 "target_service": "svc:python-render",
-                                "recipe": {"artifact_id": "art:" + "a" * 64},
+                                "version": "render.job.v1",
+                                "generation_seed": "7",
+                                "input_artifacts": [],
+                                "recipe": {
+                                    "artifact_id": script_artifact,
+                                    "kind": "python-entrypoint",
+                                    "recipe_sha256": ns["SUPERFLUID_MANIFEST"][
+                                        "recipe_sha256"
+                                    ],
+                                },
                                 "selection": {"node_id": "2", "batch_index": 0},
                             }
                         },
@@ -156,6 +173,7 @@ class ControlTest(unittest.TestCase):
                 )
             )
             env = {
+                "RENDER_INPUT_DIR": str(root / "input"),
                 "RENDER_REQUEST": str(req),
                 "RENDER_OUTPUT_DIR": str(out),
                 "RENDER_RESULT": str(result),

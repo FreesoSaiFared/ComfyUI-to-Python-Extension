@@ -13,14 +13,19 @@ def output_context(queue_size):
     """Use renderd's existing process contract, or a local receipt destination."""
     managed = [
         os.environ.get(k)
-        for k in ("RENDER_REQUEST", "RENDER_RESULT", "RENDER_OUTPUT_DIR")
+        for k in (
+            "RENDER_REQUEST",
+            "RENDER_RESULT",
+            "RENDER_OUTPUT_DIR",
+            "RENDER_INPUT_DIR",
+        )
     ]
     if any(managed) and not all(managed):
         raise ValueError("Incomplete renderd output context")
     if all(managed):
         if queue_size != 1:
             raise ValueError("renderd selection requires queue_size=1")
-        request_path, result_path, output_dir = map(Path, managed)
+        request_path, result_path, output_dir, input_dir = map(Path, managed)
         request = json.loads(request_path.read_text(encoding="utf-8"))
         job_id = request["job_id"]
         inputs = request["request"]["inputs"]
@@ -28,6 +33,8 @@ def output_context(queue_size):
             raise ValueError("Invalid coordinator job ID")
         return {
             "managed": True,
+            "request": request,
+            "input_root": str(input_dir.resolve(strict=True)),
             "job_id": job_id,
             "source_service": inputs["target_service"],
             "recipe_artifact": inputs["recipe"]["artifact_id"],
@@ -114,6 +121,7 @@ def save_receipt_outputs(node_id, result, root, prompt, metadata, receipts, cont
                 "realized_prompt": copy.deepcopy(prompt),
                 "realized_seeds": copy.deepcopy(realized),
                 "parameter_changes": copy.deepcopy(sf.get("parameter_changes", [])),
+                "input_bindings": copy.deepcopy(sf.get("input_bindings", [])),
             },
         }
         record["provenance"]["realized_prompt_sha256"] = hashlib.sha256(
@@ -145,6 +153,10 @@ def finish_output_receipt(receipts, context, metadata):
         # No invented seed when multiple upstream seed values are present.
         if selected[0]["seed"] is None and selected[0]["provenance"]["realized_seeds"]:
             raise ValueError("Selected output has ambiguous seed provenance")
+        if (selected[0]["seed"] or "0") != context["request"]["request"]["inputs"][
+            "generation_seed"
+        ]:
+            raise ValueError("Realized selected seed differs from managed request")
     path = Path(
         context["result_path"]
         or ("superfluid-" + metadata["superfluid"]["execution_id"] + ".json")

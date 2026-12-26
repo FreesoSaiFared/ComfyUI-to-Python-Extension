@@ -177,7 +177,7 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
             generated.index("import cuda_malloc"), generated.index("import torch")
         )
         self.assertIn(
-            "    finally:\n        cleanup_comfyui_runtime(unload_models=unload_models)",
+            "    finally:\n        if previous_input_dir is not None:\n            folder_paths.set_input_directory(previous_input_dir)\n        cleanup_comfyui_runtime(unload_models=unload_models)",
             main_section,
         )
 
