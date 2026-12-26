@@ -21,6 +21,12 @@ from .model import GenerationPlan
 from .seed_policy import resolve_seed
 from .parameter_patch import apply_parameter_patch, canonical_digest
 from .output_receipt import output_context, save_receipt_outputs, finish_output_receipt
+from .control_capture import (
+    control_file_identity,
+    capture_control_plan,
+    snapshot_controls,
+    finish_control_capture,
+)
 
 
 class WorkflowRenderer:
@@ -62,6 +68,10 @@ class WorkflowRenderer:
             output_context,
             save_receipt_outputs,
             finish_output_receipt,
+            control_file_identity,
+            capture_control_plan,
+            snapshot_controls,
+            finish_control_capture,
             get_comfyui_path,
             find_path,
             add_comfyui_directory_to_sys_path,
@@ -77,6 +87,9 @@ class WorkflowRenderer:
             "import copy",
             "import hashlib",
             "import math",
+            "import inspect",
+            "import platform",
+            "import stat",
             "import re",
             "import tempfile",
             "from pathlib import Path",
@@ -160,8 +173,15 @@ class WorkflowRenderer:
             [
                 "",
                 "    import torch",
-                "",
+                '    control_capture = os.environ.get("SUPERFLUID_CAPTURE_CONTROLS", "0")',
+                '    if control_capture not in ("0", "1"):',
+                '        raise ValueError("SUPERFLUID_CAPTURE_CONTROLS must be 0 or 1")',
+                "    control_before = None",
                 "    try:",
+                '        if control_capture == "1":',
+                "            import folder_paths",
+                "            from nodes import NODE_CLASS_MAPPINGS as control_node_mappings",
+                "            control_before = snapshot_controls(capture_control_plan(prompt, control_node_mappings, folder_paths, torch))",
                 "        with torch.inference_mode():",
             ]
         )
@@ -181,6 +201,12 @@ class WorkflowRenderer:
         )
         execution_section.extend(
             [
+                "        if control_before is not None:",
+                "            control_after = snapshot_controls(capture_control_plan(prompt, control_node_mappings, folder_paths, torch))",
+                "            controls = finish_control_capture(control_before, control_after)",
+                '            extra_pnginfo["superfluid"]["control_evidence"] = controls',
+                "            for receipt in output_receipts:",
+                '                receipt["provenance"]["control_evidence"] = controls',
                 "        finish_output_receipt(output_receipts, receipt_context, extra_pnginfo)",
                 "    finally:",
                 "        cleanup_comfyui_runtime(unload_models=unload_models)",
