@@ -199,3 +199,13 @@ identifies recipe data, not the integrity of arbitrary Python code; record
 the full source hash and output blob hash separately in the job service.
 Frontend reconstruction is available only if the frontend graph was supplied.
 Cross-engine conversion is not implied by this manifest.
+
+### Reproducible seeds
+
+Exported scripts preserve literal and linked unsigned 64-bit seeds by default.
+Set `SUPERFLUID_SEED_MODE=random` for explicitly randomized literal seeds;
+linked seeds retain their upstream dependency in both modes. Integer and
+decimal-string seed inputs remain typed. Compatible save nodes receive
+`superfluid.realized_seeds` (decimal strings keyed by node and input) and
+`seed_mode` metadata. This controls seed selection, not bit-identical GPU
+determinism or arbitrary custom-node randomness.

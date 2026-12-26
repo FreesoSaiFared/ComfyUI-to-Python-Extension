@@ -18,6 +18,7 @@ from .generated_helpers import (
     get_value_at_index,
 )
 from .model import GenerationPlan
+from .seed_policy import resolve_seed
 
 
 class WorkflowRenderer:
@@ -52,6 +53,7 @@ class WorkflowRenderer:
         func_strings = []
         for func in [
             get_value_at_index,
+            resolve_seed,
             get_comfyui_path,
             find_path,
             add_comfyui_directory_to_sys_path,
@@ -103,10 +105,18 @@ class WorkflowRenderer:
         execution_section = [
             "# Workflow execution",
             "def main(unload_models: bool | None = None):",
+            '    seed_mode = os.environ.get("SUPERFLUID_SEED_MODE", "fixed")',
+            '    if seed_mode not in ("fixed", "random"):',
+            '        raise ValueError("SUPERFLUID_SEED_MODE must be fixed or random")',
             "    bootstrap_comfyui_runtime()",
             "    add_extra_model_paths()",
+            "    prompt.clear()",
+            "    prompt.update(build_workflow())",
+            '    extra_pnginfo["superfluid"] = dict(SUPERFLUID_MANIFEST)',
             '    extra_pnginfo["superfluid"]["execution_id"] = str(uuid.uuid4())',
             '    extra_pnginfo["superfluid"]["iteration"] = -1',
+            '    extra_pnginfo["superfluid"]["seed_mode"] = seed_mode',
+            '    extra_pnginfo["superfluid"]["realized_seeds"] = {}',
         ]
         if custom_nodes_call:
             execution_section.append(f"    {custom_nodes_call}")

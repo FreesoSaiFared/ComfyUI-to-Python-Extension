@@ -5,7 +5,6 @@ from pathlib import Path
 
 from comfyui_to_python import ComfyUItoPython
 
-
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "unit" / "generator_codegen"
 
 
@@ -176,7 +175,9 @@ def export_workflow(workflow: dict, node_class_mappings: dict) -> str:
 
 
 class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
-    def test_export_uses_dictionary_expansion_for_rgthree_symbol_heavy_input_names(self):
+    def test_export_uses_dictionary_expansion_for_rgthree_symbol_heavy_input_names(
+        self,
+    ):
         generated = export_workflow(
             load_fixture("unsafe-rgthree-kwargs.json"),
             {
@@ -187,7 +188,7 @@ class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
         )
 
         self.assertIn(
-            'powerloraloaderrgthree_631 = powerloraloaderrgthree.load_loras(',
+            "powerloraloaderrgthree_631 = powerloraloaderrgthree.load_loras(",
             generated,
         )
         self.assertIn(
@@ -207,7 +208,9 @@ class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
             },
         )
 
-        self.assertIn("upscalemodelloader_42_0 = upscalemodelloader.load_model(", generated)
+        self.assertIn(
+            "upscalemodelloader_42_0 = upscalemodelloader.load_model(", generated
+        )
         self.assertIn(
             "imageupscalewithmodel_42_1 = imageupscalewithmodel.upscale(",
             generated,
@@ -251,7 +254,7 @@ class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
             "\\",
         )
 
-    def test_export_randomizes_string_seed_inputs_as_strings(self):
+    def test_export_preserves_string_seed_inputs_as_strings(self):
         generated = export_workflow(
             load_fixture("string-seed-node.json"),
             {
@@ -259,22 +262,21 @@ class GeneratorCodegenIssueRegressionTest(unittest.TestCase):
             },
         )
 
-        self.assertIn(
-            'node_1_seed = prompt["1"]["inputs"]["seed"] = str(random.randint(1, 2**64))',
-            generated,
-        )
+        self.assertIn("node_1_seed = resolve_seed(", generated)
+        self.assertIn("as_string=True", generated)
+        self.assertIn('randomize=seed_mode == "random"', generated)
         self.assertIn("seed=node_1_seed", generated)
 
     def test_issue_cluster_regressions_render_parseable_python(self):
         workflows = [
             (
-                    load_fixture("unsafe-rgthree-kwargs.json"),
-                    {
-                        "AnySwitchRgthree": AnySwitchRgthree,
-                        "DualClipLoader": DualClipLoader,
-                        "PowerLoraLoaderRgthree": PowerLoraLoaderRgthree,
-                    },
-                ),
+                load_fixture("unsafe-rgthree-kwargs.json"),
+                {
+                    "AnySwitchRgthree": AnySwitchRgthree,
+                    "DualClipLoader": DualClipLoader,
+                    "PowerLoraLoaderRgthree": PowerLoraLoaderRgthree,
+                },
+            ),
             (
                 load_fixture("subgraph-upscaler-identifiers.json"),
                 {

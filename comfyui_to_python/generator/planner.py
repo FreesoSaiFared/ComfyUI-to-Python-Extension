@@ -86,12 +86,13 @@ class WorkflowPlanner:
             }
 
             hidden_inputs = input_types.get("hidden", {})
-            if (
-                "unique_id" in hidden_inputs
-                and (no_params or "unique_id" in class_def_params)
+            if "unique_id" in hidden_inputs and (
+                no_params or "unique_id" in class_def_params
             ):
                 inputs["unique_id"] = random.randint(1, 2**64)
-            if "prompt" in hidden_inputs and (no_params or "prompt" in class_def_params):
+            if "prompt" in hidden_inputs and (
+                no_params or "prompt" in class_def_params
+            ):
                 inputs["prompt"] = {"variable_name": "prompt"}
             if "extra_pnginfo" in hidden_inputs and (
                 no_params or "extra_pnginfo" in class_def_params
@@ -163,16 +164,25 @@ class WorkflowPlanner:
         for key in ("seed", "noise_seed"):
             if key not in inputs:
                 continue
-            randomized_seed_variable = (
-                f"node_{self.sanitize_node_id(str(node_id))}_{self.clean_variable_name(key)}"
-            )
-            randomized_seed_code = self.get_randomized_seed_code(
-                input_value_types.get(key)
-            )
+            seed_variable = f"node_{self.sanitize_node_id(str(node_id))}_{self.clean_variable_name(key)}"
+            value = inputs[key]
+            linked = isinstance(value, dict) and "variable_name" in value
+            value_code = value["variable_name"] if linked else repr(value)
+            as_string = input_value_types.get(key) == "STRING"
+            randomize = "False" if linked else 'seed_mode == "random"'
             seed_sync_lines.append(
-                f'{randomized_seed_variable} = prompt["{node_id}"]["inputs"]["{key}"] = {randomized_seed_code}'
+                f"{seed_variable} = resolve_seed({value_code}, "
+                f"as_string={as_string}, randomize={randomize})"
             )
-            inputs[key] = {"variable_name": randomized_seed_variable}
+            if not linked:
+                seed_sync_lines.append(
+                    f'prompt[{str(node_id)!r}]["inputs"][{key!r}] = {seed_variable}'
+                )
+            seed_sync_lines.append(
+                f'extra_pnginfo["superfluid"]["realized_seeds"].setdefault('
+                f"{str(node_id)!r}, {{}})[{key!r}] = str({seed_variable})"
+            )
+            inputs[key] = {"variable_name": seed_variable}
 
         if not seed_sync_lines:
             return []
@@ -180,7 +190,9 @@ class WorkflowPlanner:
         indentation = "" if is_special_function else "\t"
         return [f"{indentation}{line}\n" for line in seed_sync_lines]
 
-    def format_arg(self, key: str, value: Any, input_value_type: str | None = None) -> str:
+    def format_arg(
+        self, key: str, value: Any, input_value_type: str | None = None
+    ) -> str:
         value_code = self.format_arg_value(key, value, input_value_type)
         if key.isidentifier() and not keyword.iskeyword(key):
             return f"{key}={value_code}"
@@ -192,8 +204,6 @@ class WorkflowPlanner:
     ) -> str:
         if isinstance(value, dict) and "variable_name" in value:
             return value["variable_name"]
-        if key == "noise_seed" or key == "seed":
-            return WorkflowPlanner.get_randomized_seed_code(input_value_type)
         if isinstance(value, str):
             return json.dumps(value)
         return repr(value)
@@ -208,13 +218,6 @@ class WorkflowPlanner:
                 elif isinstance(value, str):
                     value_types[key] = value
         return value_types
-
-    @staticmethod
-    def get_randomized_seed_code(input_value_type: str | None) -> str:
-        randomized_seed_code = "random.randint(1, 2**64)"
-        if input_value_type == "STRING":
-            return f"str({randomized_seed_code})"
-        return randomized_seed_code
 
     def get_class_info(self, class_type: str) -> tuple[str, tuple[str, str], str]:
         class_obj = self.base_node_class_mappings.get(class_type)

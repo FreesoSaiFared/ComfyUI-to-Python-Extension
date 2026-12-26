@@ -151,9 +151,7 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
         self.assertIn("import cuda_malloc", generated)
         self.assertNotIn("\nbootstrap_comfyui_runtime()\n", generated)
         self.assertIn(
-            "def main(unload_models: bool | None = None):\n"
-            "    bootstrap_comfyui_runtime()\n"
-            "    add_extra_model_paths()",
+            "    bootstrap_comfyui_runtime()\n" "    add_extra_model_paths()",
             generated,
         )
         self.assertLess(
@@ -164,9 +162,7 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
             generated.index("def main(unload_models: bool | None = None):") :
         ]
         self.assertIn(
-            "def main(unload_models: bool | None = None):\n"
-            "    bootstrap_comfyui_runtime()\n"
-            "    add_extra_model_paths()",
+            "    bootstrap_comfyui_runtime()\n" "    add_extra_model_paths()",
             main_section,
         )
         self.assertLess(
@@ -177,7 +173,9 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
             main_section.index("add_extra_model_paths()"),
             main_section.index("import torch"),
         )
-        self.assertLess(generated.index("import cuda_malloc"), generated.index("import torch"))
+        self.assertLess(
+            generated.index("import cuda_malloc"), generated.index("import torch")
+        )
         self.assertIn(
             "    finally:\n        cleanup_comfyui_runtime(unload_models=unload_models)",
             main_section,
@@ -383,10 +381,13 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
 
             input_file.write_text(json.dumps(workflow), encoding="utf-8")
 
-            with patch(
-                "comfyui_to_python.get_node_class_mappings",
-                return_value={"LoadImage": LoadImage},
-            ), patch("comfyui_to_python.import_custom_nodes"):
+            with (
+                patch(
+                    "comfyui_to_python.get_node_class_mappings",
+                    return_value={"LoadImage": LoadImage},
+                ),
+                patch("comfyui_to_python.import_custom_nodes"),
+            ):
                 run(
                     input_file=str(input_file),
                     output_file=str(output_file),
@@ -482,7 +483,7 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
         self.assertNotIn("prompt=prompt", generated)
         self.assertNotIn("extra_pnginfo=extra_pnginfo", generated)
 
-    def test_randomized_seed_inputs_update_prompt_metadata_before_execution(self):
+    def test_seed_inputs_update_prompt_metadata_before_execution(self):
         workflow = {
             "1": {
                 "class_type": "HiddenPromptSeedNode",
@@ -504,15 +505,13 @@ class UpscaleModelLoaderExportTest(unittest.TestCase):
 
         generated = output.getvalue()
 
+        self.assertIn("node_1_seed = resolve_seed(", generated)
+        self.assertIn("node_1_noise_seed = resolve_seed(", generated)
+        self.assertIn('randomize=seed_mode == "random"', generated)
+        self.assertIn('prompt["1"]["inputs"]["seed"] = node_1_seed', generated)
         self.assertIn(
-            'node_1_seed = prompt["1"]["inputs"]["seed"] = random.randint(1, 2**64)',
-            generated,
+            'prompt["1"]["inputs"]["noise_seed"] = node_1_noise_seed', generated
         )
-        self.assertIn(
-            'node_1_noise_seed = prompt["1"]["inputs"]["noise_seed"] = random.randint(',
-            generated,
-        )
-        self.assertIn("1, 2**64", generated)
         self.assertIn("seed=node_1_seed", generated)
         self.assertIn("noise_seed=node_1_noise_seed", generated)
         self.assertIn("prompt=prompt", generated)
