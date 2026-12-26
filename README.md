@@ -331,3 +331,18 @@ are rejected. This is not a general Python converter or a substitute for
 runtime validation against the installed node implementations. The output
 must be tested before managed execution. The i9ES PromptServer compatibility
 delta is preserved in this development branch; live deployment is separate.
+
+### Compile a variation
+
+Use a target API graph, or a recommendation's configuration object with
+--candidate, to produce a base-recipe-bound patch and reconstructed API
+graph. The tool verifies candidate identity and patchable inputs, and
+records the original script's SHA-256. It reconstructs a frontend graph
+only for explicitly supported widget layouts that match the original
+API values; otherwise it omits the frontend and records the reason.
+
+    python -m tools.compile_variation SOURCE.py TARGET.json --out NEW_DIRECTORY
+
+Apply patch.json with SUPERFLUID_PATCH_FILE to the original script.
+API validation, deployment, actual execution and proof of unchanged
+model/runtime controls remain separate steps.
